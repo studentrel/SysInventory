@@ -1,0 +1,207 @@
+﻿@* Главная рабочая страница системы (доступна ролям Admin и Moderator) *@
+@{
+    // Отключаем общий шаблон _Layout.cshtml, так как страница имеет собственную структуру меню и шапки
+    Layout = null;
+
+    // Проверяем права текущего авторизованного пользователя из куки (Claims)
+    bool canEdit = User.IsInRole("Admin") || User.IsInRole("Moderator");
+    bool isAdmin = User.IsInRole("Admin");
+}
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Инвентаризация серверов</title>
+
+    <!--Ссылка на css файл wwwroot/css/-->
+    <link rel="stylesheet" href="~/css/inventory.css" />
+</head>
+<body>
+
+    <!-- Основной контейнер приложения: делится на левое меню (sidebar) и правую рабочую область (main-area) -->
+    <div class="app-container">
+
+        <!-- Левая боковая панель навигации по категориям оборудования -->
+        <aside class="sidebar">
+            <div class="logo">SysInventory</div>
+            <nav class="nav-menu">
+                <!-- Кнопки переключения вкладок через JS-функцию switchWindow(id_окна, заголовок, кнопка) -->
+                <button class="nav-item active" onclick="switchWindow('servers-window', 'Таблица: Серверы', this)">Серверы</button>
+                <button class="nav-item" onclick="switchWindow('pcs-window', 'Таблица: ПК', this)">Персональные компьютеры</button>
+                <button class="nav-item" onclick="switchWindow('laptops-window', 'Таблица: Ноутбуки', this)">Ноутбуки</button>
+                <button class="nav-item" onclick="switchWindow('nettops-window', 'Таблица: Nettop', this)">Nettop</button>
+            </nav>
+            <!-- Кнопка выхода: вызывает AccountController -> Logout и выводит логин текущего пользователя -->
+            <a href="/Account/Logout" class="nav-item logout-btn">Выйти (@User.Identity?.Name)</a>
+        </aside>
+
+        <!-- Правая рабочая область с шапкой и таблицами -->
+        <main class="main-area">
+            <header class="top-header">
+                <!-- Динамический заголовок: меняется при переключении вкладок в меню -->
+                <h1 id="page-title">Таблица: Серверы</h1>
+                <div class="header-right">
+
+                    <!--Кнопка управления пользователями (только для админа)-->
+                    @if (isAdmin)
+                    {
+                        <button type="button" class="btn btn-primary" onclick="openUsersWindow()">Управление пользователями</button>
+                    }
+
+                </div>
+            </header>
+
+            <!-- Контейнер всех вкладок (видимой остается только вкладка с классом active) -->
+            <section class="content">
+
+                <!-- Вкладка 1: Таблица серверов -->
+                <div id="servers-window" class="window active">
+                    <!-- Панель действий над таблицей: массовое удаление и статус сохранения -->
+                    <div class="table-actions">
+                        <button id="btn-delete" class="btn btn-danger">Удалить выбранные</button>
+                        <span id="save-status" class="status-badge">✓ Сохранено в БД</span>
+                    </div>
+                    
+                    <!-- Контейнер таблицы: внутри него отслеживается выделение строк рамкой мыши -->
+                    <div class="table-container" id="servers-container">
+                        <table class="data-table" id="servers-table">
+                            <thead>
+                                <tr>
+                                    <th>Инв. №</th>
+                                    <th>Имя сервера</th>
+                                    <th>IP-адрес</th>
+                                    <th>ОС</th>
+                                    <th>Характеристики</th>
+                                    <th>Расположение</th>
+                                    <th>Комментарий</th>
+                                </tr>
+                            </thead>
+                            <!-- Тело таблицы: заполняется автоматически из PostgreSQL через servers.js -->
+                            <tbody id="servers-tbody"></tbody>
+                            <!-- Подвал таблицы: строка быстрого добавления нового сервера -->
+                            <tfoot>
+                                <tr>
+                                    <td><input type="text" id="new-invNum" class="add-input" placeholder="Инв. № *"></td>
+                                    <td><input type="text" id="new-serverName" class="add-input" placeholder="Имя сервера"></td>
+                                    <td><input type="text" id="new-ip" class="add-input" placeholder="IP-адрес"></td>
+                                    <td><input type="text" id="new-os" class="add-input" placeholder="ОС"></td>
+                                    <td><input type="text" id="new-specs" class="add-input" placeholder="Характеристики"></td>
+                                    <td><input type="text" id="new-location" class="add-input" placeholder="Расположение"></td>
+                                    <td><input type="text" id="new-comment" class="add-input" placeholder="Комментарий"></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+
+                    <!-- Кнопка отправки новой строки в БД (активируется при заполнении поля Инв. №) -->
+                    <div class="add-btn-container">
+                        <button id="btn-add-server" class="btn-add" disabled>Добавить сервер</button>
+                    </div>
+                </div>
+
+                <!-- Заглушки для будущих категорий оборудования -->
+                <div id="pcs-window" class="window"><div class="placeholder-msg">Здесь будет таблица ПК.</div></div>
+                <div id="laptops-window" class="window"><div class="placeholder-msg">Здесь будет таблица ноутбуков.</div></div>
+                <div id="nettops-window" class="window"><div class="placeholder-msg">Здесь будет таблица неттопов.</div></div>
+
+                <!--Окно таблицы пользователей (только для админа)-->
+                @if (isAdmin)
+                {
+                    <div id="users-window" class="window">
+                        <div class="table-actions">
+                            <!--Кнопка "+" -->
+                            <button id="btn-open-add-user" class="btn-plus" title="Добавить пользователя">+</button>
+                        </div>
+
+                        <div class="table-container">
+                            <table class="data-table" style="min-width: 700px;">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Логин</th>
+                                        <th>ФИО</th>
+                                        <th>Уровень доступа</th>
+                                        <th>Действия</th>
+                                    </tr>
+                                </thead>
+                                <!-- Заполняется списком пользователей из /api/users через users.js -->
+                                <tbody id="users-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                }
+            </section>
+        </main>
+    </div>
+
+    @if (isAdmin)
+    {
+        <!-- Модальное окно 1: Создание нового пользователя -->
+        <div id="add-user-modal" class="modal-overlay">
+            <div class="modal-card">
+                <h3>Добавить пользователя</h3>
+                <div class="modal-field">
+                    <label>ФИО</label>
+                    <input type="text" id="modal-user-fullname" placeholder="Введите ФИО">
+                </div>
+                <div class="modal-field">
+                    <label>Логин *</label>
+                    <input type="text" id="modal-user-login" placeholder="Введите логин">
+                </div>
+                <div class="modal-field">
+                    <label>Пароль *</label>
+                    <input type="password" id="modal-user-password" placeholder="Введите пароль">
+                </div>
+                <div class="modal-field">
+                    <label>Уровень доступа *</label>
+                    <select id="modal-user-role"></select>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" id="btn-close-user-modal" class="btn btn-secondary">Отмена</button>
+                    <button type="button" id="btn-submit-user-modal" class="btn btn-primary">Создать</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Модальное окно 2: Редактирование существующего пользователя -->
+        <div id="edit-user-modal" class="modal-overlay">
+            <div class="modal-card">
+                <h3>Редактировать пользователя</h3>
+                <div class="modal-field">
+                    <label>ФИО</label>
+                    <input type="text" id="edit-user-fullname" placeholder="Введите ФИО">
+                </div>
+                <div class="modal-field">
+                    <label>Логин *</label>
+                    <input type="text" id="edit-user-login" placeholder="Введите логин">
+                </div>
+                <div class="modal-field">
+                    <label>Новый пароль (оставьте пустым, если не меняете)</label>
+                    <input type="password" id="edit-user-password" placeholder="••••••••">
+                </div>
+                <div class="modal-field">
+                    <label>Уровень доступа *</label>
+                    <select id="edit-user-role"></select>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" id="btn-close-edit-modal" class="btn btn-secondary">Отмена</button>
+                    <button type="button" id="btn-submit-edit-modal" class="btn btn-primary">Сохранить</button>
+                </div>
+            </div>
+        </div>
+    }
+
+    <div id="selection-box"></div>
+
+    @if (isAdmin)
+    {
+        <!--Ссылка на JavaScript wwwroot/js/-->
+        <script src="~/js/users.js"></script>
+    }
+
+    <script src="~/js/servers.js"></script>
+
+</body>
+</html>

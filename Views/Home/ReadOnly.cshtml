@@ -1,0 +1,78 @@
+@* Облегченная страница только для просмотра (отдается из HomeController для пользователей с ролью "User").
+   Здесь полностью отсутствуют кнопки удаления, строка добавления, модальные окна и редактирование ячеек. *@
+@{
+    // Отключаем общий шаблон _Layout.cshtml, так как страница имеет собственную структуру меню и шапки
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Инвентаризация серверов (Просмотр)</title>
+
+    <!--Ссылка на css файл wwwroot/css/-->
+    <link rel="stylesheet" href="~/css/inventory.css" />
+</head>
+<body>
+
+    <!-- Основной контейнер приложения: делится на левое меню (sidebar) и правую рабочую область (main-area) -->
+    <div class="app-container">
+
+        <!-- Левая боковая панель навигации по категориям оборудования -->
+        <aside class="sidebar">
+            <div class="logo">SysInventory</div>
+            <nav class="nav-menu">
+                <!-- Переключение вкладок через функцию switchWindow из readonly-servers.js -->
+                <button class="nav-item active" onclick="switchWindow('servers-window', 'Таблица: Серверы', this)">Серверы</button>
+                <button class="nav-item" onclick="switchWindow('pcs-window', 'Таблица: ПК', this)">Персональные компьютеры</button>
+                <button class="nav-item" onclick="switchWindow('laptops-window', 'Таблица: Ноутбуки', this)">Ноутбуки</button>
+                <button class="nav-item" onclick="switchWindow('nettops-window', 'Таблица: Nettop', this)">Nettop</button>
+            </nav>
+            <!-- Кнопка выхода из аккаунта: вызывает AccountController -> Logout и показывает логин пользователя -->
+            <a href="/Account/Logout" class="nav-item logout-btn">Выйти (@User.Identity?.Name)</a>
+        </aside>
+
+        <!-- Правая рабочая область с шапкой и таблицами -->
+        <main class="main-area">
+            <header class="top-header">
+                <!-- Динамический заголовок: меняется при переключении вкладок в меню -->
+                <h1 id="page-title">Таблица: Серверы</h1>
+            </header>
+
+            <!-- Контейнер вкладок (отображается только блок с классом active) -->
+            <section class="content">
+
+                <!-- Вкладка 1: Таблица серверов (без кнопок удаления и подвала <tfoot> для добавления) -->
+                <div id="servers-window" class="window active">
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Инв. №</th>
+                                    <th>Имя сервера</th>
+                                    <th>IP-адрес</th>
+                                    <th>ОС</th>
+                                    <th>Характеристики</th>
+                                    <th>Расположение</th>
+                                    <th>Комментарий</th>
+                                </tr>
+                            </thead>
+                            <!-- Тело таблицы: заполняется данными из /api/servers через readonly-servers.js -->
+                            <tbody id="servers-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Заглушки для будущих категорий оборудования -->
+                <div id="pcs-window" class="window"><div class="placeholder-msg">Здесь будет таблица ПК.</div></div>
+                <div id="laptops-window" class="window"><div class="placeholder-msg">Здесь будет таблица ноутбуков.</div></div>
+                <div id="nettops-window" class="window"><div class="placeholder-msg">Здесь будет таблица неттопов.</div></div>
+            </section>
+        </main>
+    </div>
+
+    <!--Ссылка на JavaScript только для чтения-->
+    <script src="~/js/readonly-servers.js"></script>
+</body>
+</html>
